@@ -5,5 +5,5 @@
 // Ejemplo: 'https://intercambio-12345-default-rtdb.firebaseio.com'
 // Si se deja vacío, la app funciona igual pero sin ese conteo en vivo.
 window.INTERCAMBIO_CONFIG = {
-  firebaseUrl: '',
+  firebaseUrl: 'https://internavi2026-default-rtdb.firebaseio.com',
 };
