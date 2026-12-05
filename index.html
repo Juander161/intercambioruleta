@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Intercambio Ruleta</title>
+  <meta name="description" content="Sorteo de intercambio de regalos: cada quien gira la ruleta desde su celular y solo ve a quién le regala.">
+  <meta name="theme-color" content="#b3122e">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Intercambio">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <a href="./" class="brand" id="brand">🎁 Intercambio Ruleta</a>
+    <button id="installBtn" class="btn small ghost" hidden>Instalar app</button>
+  </header>
+
+  <main id="app">
+    <!-- ORGANIZADOR: crear sorteo -->
+    <section id="view-create" class="card" hidden>
+      <h1>Organiza tu intercambio</h1>
+      <p class="muted">Escribe los nombres, sortea y manda a cada amigo <strong>su propio enlace</strong>. Cada quien gira la ruleta en su celular y solo ve a quién le regala. Nadie se saca a sí mismo y nadie se repite.</p>
+
+      <form id="createForm" autocomplete="off">
+        <label>Nombre del intercambio
+          <input id="eventName" maxlength="60" placeholder="Intercambio navideño 2026" required>
+        </label>
+        <div class="row">
+          <label>Monto sugerido
+            <input id="budget" maxlength="30" placeholder="$500 MXN">
+          </label>
+          <label>Fecha
+            <input id="date" maxlength="30" placeholder="24 de diciembre">
+          </label>
+        </div>
+
+        <label>Participantes <span class="muted">(mínimo 3)</span></label>
+        <div class="add-row">
+          <input id="personInput" maxlength="40" placeholder="Nombre y Enter">
+          <button type="button" id="addPerson" class="btn">Agregar</button>
+        </div>
+        <ul id="people" class="chips"></ul>
+        <p id="createError" class="error" role="alert"></p>
+
+        <button type="submit" class="btn primary big">🎲 Hacer el sorteo</button>
+      </form>
+    </section>
+
+    <!-- ORGANIZADOR: enlaces generados -->
+    <section id="view-links" class="card" hidden>
+      <h1 id="linksTitle">¡Sorteo listo!</h1>
+      <p class="muted">Manda a cada persona <strong>solo su enlace</strong> (por WhatsApp, por ejemplo). Si tú también participas, abre únicamente el tuyo: los enlaces de los demás revelan su resultado.</p>
+      <ul id="links" class="links"></ul>
+      <div class="actions">
+        <button id="newDraw" class="btn ghost">Hacer otro sorteo</button>
+      </div>
+      <p class="muted tiny">Los enlaces se guardan solo en este dispositivo para que puedas reenviarlos. El resultado no se muestra aquí.</p>
+    </section>
+
+    <!-- PARTICIPANTE: revelar -->
+    <section id="view-reveal" class="card center" hidden>
+      <p class="eyebrow" id="revealEvent"></p>
+      <h1 id="revealHello"></h1>
+      <p class="muted" id="revealInfo"></p>
+
+      <div class="mode-switch" role="tablist">
+        <button class="tab active" data-mode="wheel" role="tab">🎡 Ruleta</button>
+        <button class="tab" data-mode="papers" role="tab">📜 Papelitos</button>
+      </div>
+
+      <div id="wheelBox" class="wheel-box">
+        <div class="pointer" aria-hidden="true">▼</div>
+        <canvas id="wheel" width="600" height="600" aria-label="Ruleta"></canvas>
+        <button id="spinBtn" class="btn primary big">¡Girar!</button>
+      </div>
+
+      <div id="papersBox" class="papers" hidden></div>
+
+      <div id="result" class="result" hidden>
+        <p>Te toca regalarle a</p>
+        <p class="target" id="targetName"></p>
+        <p class="muted" id="resultExtra"></p>
+        <p class="muted tiny">🤫 Es secreto. Este resultado queda guardado en este dispositivo y puedes volver a abrir tu enlace cuando quieras.</p>
+      </div>
+    </section>
+
+    <section id="view-error" class="card center" hidden>
+      <h1>Enlace no válido</h1>
+      <p class="muted">Este enlace está incompleto o dañado. Pídele al organizador que te lo mande de nuevo.</p>
+      <a class="btn" href="./">Ir al inicio</a>
+    </section>
+  </main>
+
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <script src="app.js"></script>
+</body>
+</html>
