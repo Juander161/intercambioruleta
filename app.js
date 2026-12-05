@@ -77,6 +77,29 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch { /* nada */ } },
 };
 
+/* ============ Estado compartido (Firebase Realtime Database, opcional) ============ */
+// Solo se guarda quién ya giró y qué nombres ya salieron, nunca quién le regala a quién.
+const DB = ((window.INTERCAMBIO_CONFIG || {}).firebaseUrl || '').trim().replace(/\/+$/, '');
+const nameKey = (name) => b64url(enc.encode(name.toLocaleLowerCase('es')));
+
+function newId() {
+  const b = new Uint8Array(9);
+  crypto.getRandomValues(b);
+  return b64url(b);
+}
+
+async function getState(id) {
+  const res = await fetch(`${DB}/eventos/${id}.json`, { cache: 'no-store' });
+  if (!res.ok) throw new Error('db ' + res.status);
+  const data = (await res.json()) || {};
+  return { tomados: data.tomados || {}, listos: data.listos || {} };
+}
+
+async function markDone(id, giver, target) {
+  const put = (path) => fetch(`${DB}/eventos/${id}/${path}.json`, { method: 'PUT', body: 'true' }).catch(() => {});
+  await Promise.all([put('tomados/' + nameKey(target)), put('listos/' + nameKey(giver))]);
+}
+
 function show(view) {
   ['create', 'links', 'reveal', 'error'].forEach((v) => { $('view-' + v).hidden = v !== view; });
   window.scrollTo(0, 0);
@@ -125,10 +148,12 @@ function createDraw(e) {
     return;
   }
   const pairs = draw(people);
+  const id = newId();
   const links = people.map((giver) => {
     const { k, c } = seal(pairs.get(giver));
     const payload = {
       v: 1,
+      i: id,
       e: event,
       b: $('budget').value.trim(),
       d: $('date').value.trim(),
@@ -138,7 +163,7 @@ function createDraw(e) {
     };
     return { name: giver, url: baseUrl() + '#r=' + encodePayload(payload), sent: false };
   });
-  store.set('draw', { event, links });
+  store.set('draw', { id, event, links });
   renderLinks();
 }
 
@@ -154,9 +179,32 @@ function markSent(i) {
   renderLinks();
 }
 
-function renderLinks() {
+let doneSet = new Set();
+let pollTimer = null;
+
+async function refreshProgress() {
+  const d = store.get('draw');
+  if (!DB || !d || !d.id) return;
+  try {
+    const st = await getState(d.id);
+    const next = new Set(Object.keys(st.listos));
+    const changed = next.size !== doneSet.size;
+    doneSet = next;
+    $('progress').hidden = false;
+    $('progress').textContent = doneSet.size >= d.links.length
+      ? '✅ ¡Todos ya giraron!'
+      : `${doneSet.size} de ${d.links.length} ya giraron`;
+    if (changed) renderLinks(true);
+  } catch { /* sin conexión */ }
+}
+
+function renderLinks(fromPoll) {
   const d = store.get('draw');
   if (!d) { show('create'); return; }
+  if (!fromPoll && DB && d.id && !pollTimer) {
+    refreshProgress();
+    pollTimer = setInterval(refreshProgress, 5000);
+  }
   $('linksTitle').textContent = d.event ? `¡${d.event} listo!` : '¡Sorteo listo!';
   const ul = $('links');
   ul.innerHTML = '';
@@ -165,7 +213,12 @@ function renderLinks() {
     const who = document.createElement('span');
     who.className = 'who';
     who.textContent = l.name;
-    if (l.sent) {
+    if (doneSet.has(nameKey(l.name))) {
+      const s = document.createElement('span');
+      s.className = 'done';
+      s.textContent = ' 🎉 ya giró';
+      who.appendChild(s);
+    } else if (l.sent) {
       const s = document.createElement('span');
       s.className = 'sent';
       s.textContent = ' ✓ enviado';
@@ -207,15 +260,49 @@ function renderLinks() {
     }
     ul.appendChild(li);
   });
-  show('links');
+  if (!fromPoll) show('links');
 }
 
 /* ============ Participante ============ */
 let payload = null;
 let target = null;
 let revealKey = null;
+let available = [];
+let busy = false;
 
-function initReveal(raw) {
+// Personas que todavía nadie ha sacado (sin contarte a ti). Tu resultado
+// siempre está entre ellas porque el sorteo ya se hizo sin repetir.
+async function loadAvailable() {
+  let list = payload.o.slice();
+  if (DB && payload.i) {
+    try {
+      const st = await getState(payload.i);
+      if (st.listos[nameKey(payload.n)]) return { already: true, list };
+      list = list.filter((p) => p === target || !st.tomados[nameKey(p)]);
+      $('remaining').hidden = false;
+      $('remaining').textContent = list.length === 1
+        ? 'Solo queda 1 persona disponible'
+        : `Quedan ${list.length} personas disponibles`;
+    } catch { /* sin conexión: se muestran todos */ }
+  }
+  return { already: false, list };
+}
+
+function renderChoices(list) {
+  const same = list.length === available.length && list.every((p, i) => p === available[i]);
+  if (same) return;
+  available = list;
+  drawWheel(available);
+  buildPapers(available.length);
+}
+
+async function refreshAvailable() {
+  if (busy) return;
+  const r = await loadAvailable();
+  if (!busy) renderChoices(r.list);
+}
+
+async function initReveal(raw) {
   try {
     payload = decodePayload(raw);
     target = unseal(payload.k, payload.c);
@@ -227,24 +314,27 @@ function initReveal(raw) {
   revealKey = 'rev:' + hashKey(raw);
   $('revealEvent').textContent = payload.e || 'Intercambio de regalos';
   $('revealHello').textContent = `Hola, ${payload.n} 👋`;
-  $('revealInfo').textContent = 'Gira la ruleta o escoge un papelito para descubrir a quién le regalas.';
+  $('revealInfo').textContent = 'Gira la ruleta o escoge un sobre para descubrir a quién le regalas.';
   const extra = [];
   if (payload.b) extra.push('Monto: ' + payload.b);
   if (payload.d) extra.push('Fecha: ' + payload.d);
   $('resultExtra').textContent = extra.join(' · ');
 
-  drawWheel(payload.o);
-  buildPapers(payload.o.length);
   show('reveal');
+  const first = await loadAvailable();
+  renderChoices(first.list);
 
-  if (store.get(revealKey)) {
+  if (store.get(revealKey) || first.already) {
     // Ya lo había descubierto en este dispositivo
     $('revealInfo').textContent = 'Ya hiciste tu sorteo. Este es tu resultado:';
     document.querySelector('.mode-switch').hidden = true;
     $('wheelBox').hidden = true;
     $('papersBox').hidden = true;
+    $('remaining').hidden = true;
     showResult(false);
+    return;
   }
+  if (DB && payload.i) setInterval(refreshAvailable, 5000);
 }
 
 const COLORS = ['#b3122e', '#1f7a4d', '#f2b632', '#d94f30', '#2c6e91', '#7b3fa0', '#e07a5f', '#3d9970'];
@@ -295,9 +385,10 @@ function drawWheel(names) {
 
 function spin() {
   const btn = $('spinBtn');
+  busy = true;
   btn.disabled = true;
   document.querySelectorAll('.tab').forEach((t) => { t.disabled = true; });
-  const names = payload.o;
+  const names = available;
   const idx = names.indexOf(target);
   const segDeg = 360 / names.length;
   const jitter = (Math.random() - 0.5) * segDeg * 0.6;
@@ -319,9 +410,10 @@ function buildPapers(n) {
   for (let i = 0; i < n; i++) {
     const p = document.createElement('button');
     p.className = 'paper';
-    p.textContent = '📜';
-    p.setAttribute('aria-label', 'Papelito ' + (i + 1));
+    p.textContent = '✉️';
+    p.setAttribute('aria-label', 'Sobre ' + (i + 1));
     p.onclick = () => {
+      busy = true;
       document.querySelectorAll('.paper').forEach((x) => { x.disabled = true; x.classList.add('faded'); });
       document.querySelectorAll('.tab').forEach((t) => { t.disabled = true; });
       p.classList.remove('faded');
@@ -342,6 +434,8 @@ function setMode(mode) {
 function showResult(celebrate) {
   $('targetName').textContent = target;
   $('result').hidden = false;
+  $('remaining').hidden = true;
+  if (!store.get(revealKey) && DB && payload.i) markDone(payload.i, payload.n, target);
   store.set(revealKey, true);
   if (celebrate) confetti();
   $('result').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -395,6 +489,10 @@ $('createForm').addEventListener('submit', createDraw);
 $('newDraw').onclick = () => {
   if (!confirm('¿Borrar este sorteo y hacer uno nuevo? Los enlaces que ya mandaste seguirán funcionando con el sorteo anterior.')) return;
   store.del('draw');
+  clearInterval(pollTimer);
+  pollTimer = null;
+  doneSet = new Set();
+  $('progress').hidden = true;
   people = [];
   renderPeople();
   show('create');

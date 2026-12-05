@@ -55,6 +55,7 @@
     <section id="view-links" class="card" hidden>
       <h1 id="linksTitle">¡Sorteo listo!</h1>
       <p class="muted">Manda a cada persona <strong>solo su enlace</strong> (por WhatsApp, por ejemplo). Si tú también participas, abre únicamente el tuyo: los enlaces de los demás revelan su resultado.</p>
+      <p class="pill" id="progress" hidden></p>
       <ul id="links" class="links"></ul>
       <div class="actions">
         <button id="newDraw" class="btn ghost">Hacer otro sorteo</button>
@@ -67,10 +68,11 @@
       <p class="eyebrow" id="revealEvent"></p>
       <h1 id="revealHello"></h1>
       <p class="muted" id="revealInfo"></p>
+      <p class="pill" id="remaining" hidden></p>
 
       <div class="mode-switch" role="tablist">
         <button class="tab active" data-mode="wheel" role="tab">🎡 Ruleta</button>
-        <button class="tab" data-mode="papers" role="tab">📜 Papelitos</button>
+        <button class="tab" data-mode="papers" role="tab">✉️ Sobres</button>
       </div>
 
       <div id="wheelBox" class="wheel-box">
@@ -97,6 +99,7 @@
   </main>
 
   <canvas id="confetti" aria-hidden="true"></canvas>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
