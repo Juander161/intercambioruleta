@@ -1,10 +1,11 @@
 // Service worker: guarda la app para que abra rápido y funcione sin conexión.
-const CACHE = 'intercambio-v1';
+const CACHE = 'intercambio-v2';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './config.js',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

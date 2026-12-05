@@ -1,0 +1,15 @@
+{
+  "rules": {
+    "eventos": {
+      "$evento": {
+        ".read": true,
+        "tomados": {
+          "$nombre": { ".write": "!data.exists() && newData.val() === true" }
+        },
+        "listos": {
+          "$nombre": { ".write": "!data.exists() && newData.val() === true" }
+        }
+      }
+    }
+  }
+}

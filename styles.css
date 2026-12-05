@@ -126,10 +126,10 @@ input:focus { outline: none; border-color: var(--red); }
   font-size: 2.2rem; color: var(--gold); z-index: 2; text-shadow: 0 2px 4px rgba(0,0,0,.3);
 }
 
-.papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 12px; max-width: 520px; margin: 16px auto 0; }
+.papers { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 120px)); justify-content: center; gap: 12px; max-width: 520px; margin: 16px auto 0; }
 .paper {
-  aspect-ratio: 1; border: 0; border-radius: 10px; cursor: pointer; font-size: 2rem;
-  background: linear-gradient(135deg, #fff8e1 50%, #f6e3b4 50%);
+  aspect-ratio: 1.4; border: 0; border-radius: 10px; cursor: pointer; font-size: 2rem;
+  background: linear-gradient(160deg, #fff8e1 50%, #f6e3b4 50%);
   box-shadow: 0 4px 10px rgba(0,0,0,.1);
   transition: transform .2s;
 }
@@ -162,3 +162,7 @@ input:focus { outline: none; border-color: var(--red); }
   .mode-switch { background: #3a2b2b; }
   .tab.active { background: #2a1f1f; }
 }
+
+.pill { display: inline-block; background: #e2f3e8; color: var(--green); font-weight: 700; border-radius: 999px; padding: 6px 14px; margin: 6px 0; }
+.links .done { display: block; color: var(--green); font-size: .85rem; font-weight: 700; }
+@media (prefers-color-scheme: dark) { .pill { background: #1d3a2b; color: #8fdcb2; } }
